@@ -1,164 +1,93 @@
-const STORYBLOK_API_BASE = "https://api.storyblok.com/v2/cdn/stories";
+export const dynamic = "force-dynamic";
 
-function getStoryblokToken() {
-  return process.env.STORYBLOK_API_TOKEN || process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
+async function fetchStories(prefix, token) {
+  const stories = [];
+  let page = 1;
+  let batch;
+
+  do {
+    const params = new URLSearchParams({
+      version: "published",
+      token,
+      starts_with: prefix,
+      per_page: "100",
+      page: String(page),
+    });
+    const response = await fetch(`https://api.storyblok.com/v2/cdn/stories?${params}`, {
+      next: { revalidate: 60 },
+    });
+    if (!response.ok) throw new Error(`Storyblok sitemap fetch failed for ${prefix}: ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data.stories)) throw new Error(`Invalid Storyblok sitemap response for ${prefix}`);
+    batch = data.stories;
+    stories.push(...batch);
+    page += 1;
+  } while (batch.length === 100);
+
+  return stories;
 }
 
-async function fetchStories(startsWith) {
-  const token = getStoryblokToken();
-
-  if (!token) {
-    return [];
-  }
-
-  const params = new URLSearchParams({
-    version: "draft",
-    token,
-    starts_with: startsWith,
-  });
-
-  const res = await fetch(`${STORYBLOK_API_BASE}?${params.toString()}`, {
-    next: { revalidate: 3600 },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Storyblok sitemap fetch failed for ${startsWith}: ${res.status}`);
-  }
-
-  const data = await res.json();
-  return data?.stories || [];
+function escapeXml(value) {
+  return value.replace(/[<>&"']/g, (character) => ({
+    "<": "&lt;",
+    ">": "&gt;",
+    "&": "&amp;",
+    '"': "&quot;",
+    "'": "&apos;",
+  })[character]);
 }
 
-async function getSitemapData() {
+export async function GET(request) {
+  const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
+  if (host === "experiences.galinibeach.com") {
+    return new Response("No sitemap for the testing domain", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+
+  const token = process.env.STORYBLOK_API_TOKEN || process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
+  const siteUrl = process.env.SITE_URL;
+  if (!token || !siteUrl) {
+    console.error("SITE_URL and a published Storyblok token are required for the sitemap");
+    return new Response("Sitemap is not configured", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+
   try {
-    const token = getStoryblokToken();
-
-    if (!token) {
-      console.warn("Storyblok token unavailable; returning empty sitemap lists");
-      return {
-        countries: [],
-        destinations: [],
-        experiences: [],
-        collections: [],
-        merchants: [],
-      };
+    const base = new URL(siteUrl);
+    if (!["http:", "https:"].includes(base.protocol) || base.pathname !== "/" || base.search || base.hash || base.username || base.password) {
+      throw new Error("SITE_URL must be an HTTP(S) origin without a path");
     }
 
-    const [countries, destinations, experiencesLegacy, experiencesCurrent, collections, merchants] = await Promise.all([
-      fetchStories("country/"),
-      fetchStories("destination/"),
-      fetchStories("experience/"),
-      fetchStories("experiences/"),
-      fetchStories("collections/"),
-      fetchStories("merchant/"),
+    const [countries, currentExperiences, legacyExperiences] = await Promise.all([
+      fetchStories("country/", token),
+      fetchStories("experiences/", token),
+      fetchStories("experience/", token),
+    ]);
+    const entries = new Map([
+      ["/home", null],
+      ["/destinations/greece", null],
+      ["/destinations/greece/crete", null],
     ]);
 
-    return {
-      countries,
-      destinations,
-      experiences: [...experiencesLegacy, ...experiencesCurrent],
-      collections,
-      merchants,
-    };
+    for (const story of countries) {
+      if (story.slug && !story.is_startpage && !["greece", "thailand"].includes(story.slug)) entries.set(`/country/${encodeURIComponent(story.slug)}`, story.published_at);
+    }
+    for (const story of [...currentExperiences, ...legacyExperiences]) {
+      if (story.slug && story.content?.component === "experience" && !story.is_startpage) {
+        entries.set(`/experiences/${encodeURIComponent(story.slug)}`, story.published_at);
+      }
+    }
+
+    const urls = [...entries].map(([path, publishedAt]) => {
+      const date = publishedAt ? new Date(publishedAt) : null;
+      const lastmod = date && !Number.isNaN(date.getTime()) ? `<lastmod>${date.toISOString().slice(0, 10)}</lastmod>` : "";
+      return `<url><loc>${escapeXml(new URL(path, base).href)}</loc>${lastmod}</url>`;
+    }).join("\n");
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`;
+
+    return new Response(xml, {
+      headers: { "Content-Type": "application/xml", "Cache-Control": "public, s-maxage=60" },
+    });
   } catch (error) {
-    console.error("Error fetching sitemap data:", error);
-    return {
-      countries: [],
-      destinations: [],
-      experiences: [],
-      collections: [],
-      merchants: [],
-    };
+    console.error("Unable to generate Storyblok sitemap:", error);
+    return new Response("Sitemap unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-}
-
-function formatDate(dateString) {
-  return new Date(dateString).toISOString().split("T")[0];
-}
-
-export async function GET() {
-  const data = await getSitemapData();
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Home -->
-  <url>
-    <loc>https://wanderlast.com</loc>
-    <lastmod>${formatDate(new Date())}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-
-  <!-- Countries -->
-  ${data.countries
-    .map(
-      (country) => `
-  <url>
-    <loc>https://wanderlast.com/country/${country.slug}</loc>
-    <lastmod>${formatDate(country.published_at)}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>`
-    )
-    .join("")}
-
-  <!-- Destinations -->
-  ${data.destinations
-    .map(
-      (destination) => `
-  <url>
-    <loc>https://wanderlast.com/destination/${destination.slug}</loc>
-    <lastmod>${formatDate(destination.published_at)}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>`
-    )
-    .join("")}
-
-  <!-- Experiences -->
-  ${data.experiences
-    .map(
-      (experience) => `
-  <url>
-    <loc>https://wanderlast.com/experience/${experience.slug}</loc>
-    <lastmod>${formatDate(experience.published_at)}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>`
-    )
-    .join("")}
-
-  <!-- Collections -->
-  ${data.collections
-    .map(
-      (collection) => `
-  <url>
-    <loc>https://wanderlast.com/collections/${collection.slug}</loc>
-    <lastmod>${formatDate(collection.published_at)}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>`
-    )
-    .join("")}
-
-  <!-- Merchants -->
-  ${data.merchants
-    .map(
-      (merchant) => `
-  <url>
-    <loc>https://wanderlast.com/merchant/${merchant.slug}</loc>
-    <lastmod>${formatDate(merchant.published_at)}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>`
-    )
-    .join("")}
-</urlset>`;
-
-  return new Response(xml, {
-    headers: {
-      "Content-Type": "application/xml",
-      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
-    },
-  });
 }

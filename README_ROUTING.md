@@ -3,15 +3,54 @@
 > The sections below describe an earlier implementation plan and are not a
 > production-readiness guarantee. The current local pages use
 > `/destinations/[country]`, `/destinations/[country]/[city]`, and
-> `/experiences/[slug]`. The singular `/destination/...` and `/experience/...`
-> paths redirect to their plural equivalents. Bangkok is available at
+> `/experiences/[slug]`. Some older singular routes remain for compatibility;
+> `/country/[slug]` still renders Storyblok country content. Bangkok is available at
 > `/destinations/thailand/bangkok`; the Ayutthaya page is at
 > `/experiences/ayutthaya-by-land-and-river`.
 >
 > Many listings and reviews are mock content. Availability requests currently
 > open an email; they do not create a booking or process a payment. Vendor
 > onboarding, verified listings, and real-time availability are not implemented.
-
+> The Wanderlast Crete page is `/destinations/greece/crete`; the preserved
+> Galini kiosk is at `/destinations/crete-kissamos`, with its experience links
+> under `/kiosk/galini/experiences/`. Both use the same published Storyblok
+> experiences. The Wanderlast experience pages open an email inquiry, not a
+> reservation or payment. Public Crete card and headline prices are hidden
+> pending review; the kiosk retains existing prices, and other Storyblok content
+> can still contain prices and needs verification. Both
+> local Balos/Falassarna views temporarily suppress outdated details, and Crete
+> views hide commission facts, until corrected content is reviewed and
+> published in Storyblok. These local changes do not fix the existing live kiosk.
+> The kiosk QR code points to the new path on experiences.galinibeach.com.
+> The old `/destinations/crete` address redirects to the kiosk on that hostname,
+> and to the public Crete page on other hosts. Verify both deployments and the
+> host routing before changing the live kiosk; older direct experience links use
+> the public layout unless updated to the kiosk-specific path.
+> `experiences.galinibeach.com` is a public testing domain: responses request
+> that search engines do not index or follow them, and its sitemap returns 404.
+> This does not make the site private or prevent access by visitors.
+>
+> **Storyblok launch preparation (local only):** public routes request published
+> content; draft preview requires `STORYBLOK_PREVIEW_TOKEN` and
+> `STORYBLOK_PREVIEW_SECRET` on the server. An authorized editor can enable
+> preview at `/api/preview?secret=...&path=/experiences/example-slug` and
+> disable it at `/api/exit-preview`. Treat the preview URL as a secret and do
+> not log or share it publicly. The Storyblok editor must use an HTTPS preview
+> environment with its preview session enabled; browser iframe cookie policies
+> and the editor integration must be tested in that environment.
+>
+> The existing browser-exposed Storyblok token can access drafts. Replace or
+> restrict and rotate it in Storyblok before deployment, and configure a
+> published-only token as `STORYBLOK_API_TOKEN`. Do not put draft tokens or
+> preview secrets in `NEXT_PUBLIC_*` variables. Set `SITE_URL` to the canonical
+> HTTP(S) origin for the sitemap; without it the sitemap returns 503 rather
+> than advertising an unverified domain. The sitemap excludes the kiosk and
+> the known Thailand and Ayutthaya sample routes; exclusion alone does not
+> prevent indexing. Review published stories against
+> their drafts before deploying: `knossos-day-trip` is draft-only and will not
+> appear publicly until reviewed and published. Existing story content, prices,
+> ratings and permissions still need editorial verification.
+>
 # Earlier implementation notes
 
 ## 🎉 Implementation Status: **COMPLETE**

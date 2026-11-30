@@ -1,22 +1,23 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { isStoryblokPreview } from "../../../lib/storyblok/isPreview";
+import { draftMode } from "next/headers";
 
 const FIGMA_COUNTRY_IMAGE = "/images/figma/country-page.png";
 const FIGMA_HOME_IMAGE = "/images/figma/home-page.png";
 
-function getStoryblokToken() {
-  return process.env.STORYBLOK_API_TOKEN || process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
+function getStoryblokToken(preview) {
+  return preview
+    ? process.env.STORYBLOK_PREVIEW_TOKEN
+    : process.env.STORYBLOK_API_TOKEN || process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
 }
 
 async function getCountryData(slug, preview = false) {
   try {
-    const token = getStoryblokToken();
+    const token = getStoryblokToken(preview);
 
     if (!token) {
-      console.warn("Missing Storyblok token for country page");
-      return null;
+      throw new Error("Missing Storyblok token for country page");
     }
 
     const params = new URLSearchParams({
@@ -40,7 +41,7 @@ async function getCountryData(slug, preview = false) {
     return data?.story || null;
   } catch (error) {
     console.error("Error fetching country:", error);
-    return null;
+    throw error;
   }
 }
 
@@ -49,11 +50,13 @@ function pickImage(primary, fallback = FIGMA_COUNTRY_IMAGE) {
 }
 
 export async function generateMetadata({ params }) {
-  const story = await getCountryData(params.slug);
+  const preview = draftMode().isEnabled;
+  const story = await getCountryData(params.slug, preview);
   if (!story) return { title: "Country Not Found" };
 
   return {
     title: story.content.title || story.name,
+    ...(preview ? { robots: { index: false, follow: false } } : {}),
     description: story.content.description || story.content.tagline,
     openGraph: {
       title: story.content.title || story.name,
@@ -63,8 +66,8 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function CountryPage({ params, searchParams }) {
-  const preview = isStoryblokPreview(searchParams);
+export default async function CountryPage({ params }) {
+  const preview = draftMode().isEnabled;
   const story = await getCountryData(params.slug, preview);
 
   if (!story) {

@@ -1,5 +1,6 @@
 // app/[...slug]/page.jsx
 import { StoryblokComponent } from "@storyblok/react";
+import { draftMode } from "next/headers";
 import StoryblokBridge from "../../components/StoryblokBridge";
 import { isStoryblokPreview } from "../../lib/storyblok/isPreview";
 import PageHome from "../../storyblok/components/pages/PageHome";
@@ -9,25 +10,33 @@ import PageThailand from "../../storyblok/components/pages/PageThailand";
 
 export const revalidate = 60;
 
-async function fetchStory(slugSegments) {
+async function fetchStory(slugSegments, preview = false) {
   const slugPath = slugSegments.length > 0 ? slugSegments.join("/") : "home";
-  const token = process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
+  const token = preview
+    ? process.env.STORYBLOK_PREVIEW_TOKEN
+    : process.env.STORYBLOK_API_TOKEN || process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
+
+  if (!token) {
+    throw new Error(`Missing Storyblok ${preview ? "preview" : "published"} token`);
+  }
 
   try {
+    const query = new URLSearchParams({ version: preview ? "draft" : "published", token });
     const res = await fetch(
-      `https://api.storyblok.com/v1/cdn/stories/${slugPath}?version=draft&cv=${Date.now()}&token=${token}`,
-      { next: { revalidate: 60 } }
+      `https://api.storyblok.com/v2/cdn/stories/${slugPath}?${query}`,
+      { next: { revalidate: preview ? 0 : 60 } }
     );
 
     if (!res.ok) {
-      return null;
+      if (res.status === 404) return null;
+      throw new Error(`Storyblok page fetch failed: ${res.status}`);
     }
 
     const { story } = await res.json();
     return story;
   } catch (err) {
     console.error("Storyblok fetch failed:", err);
-    return null;
+    throw err;
   }
 }
 
@@ -64,7 +73,8 @@ export default async function Page({ params, searchParams }) {
 
   const slugPath = slugSegments.length > 0 ? slugSegments.join("/") : "home";
 
-  let story = await fetchStory(slugSegments);
+  const preview = draftMode().isEnabled;
+  let story = await fetchStory(slugSegments, preview);
 
   // Use demo content if story not found
   if (!story) {
@@ -87,7 +97,7 @@ export default async function Page({ params, searchParams }) {
     );
   }
 
-  if (isStoryblokPreview(searchParams)) {
+  if (preview && isStoryblokPreview(searchParams)) {
     return <StoryblokBridge story={story} preview />;
   }
 

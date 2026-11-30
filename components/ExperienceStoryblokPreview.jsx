@@ -60,7 +60,9 @@ function normalizeNumber(value) {
   }
 
   if (typeof value === "string") {
-    const parsed = Number(value.replace(/[^\d.]/g, ""));
+    const digits = value.replace(/[^\d.]/g, "");
+    if (!digits) return null;
+    const parsed = Number(digits);
     return Number.isFinite(parsed) ? parsed : null;
   }
 
@@ -188,7 +190,7 @@ function normalizeItinerary(value) {
   return items.map((item, index) => {
     const [title, ...rest] = item.split(/[:\-]\s+/);
     return {
-      time: `${index + 1}`.padStart(2, "0") + ":00",
+      time: "",
       title: rest.length ? title.trim() : `Stop ${index + 1}`,
       desc: rest.length ? rest.join(": ").trim() : item,
     };
@@ -211,7 +213,7 @@ function normalizeItineraryBlocks(items) {
       }
 
       return {
-        time: content?.time?.trim() || `${index + 1}`.padStart(2, "0") + ":00",
+        time: content?.time?.trim() || "",
         title: title || `Stop ${index + 1}`,
         desc: desc || title || "",
       };
@@ -267,12 +269,10 @@ function mapRelatedExperience(item) {
     return null;
   }
 
-  const price = normalizeNumber(content.price) ?? normalizeNumber(content.price_display);
-
   return {
     id: slug,
     title: content.title || source?.name || formatSlugTitle(slug),
-    price: price ?? DEFAULT_EXPERIENCE_CONTENT.price,
+    priceDisplay: typeof content.price_display === "string" ? content.price_display.trim() : "",
     rating: normalizeNumber(content.rating) ?? DEFAULT_EXPERIENCE_CONTENT.rating,
     reviewCount: normalizeNumber(content.reviews_count) ?? DEFAULT_EXPERIENCE_CONTENT.reviewCount,
     image:
@@ -299,7 +299,7 @@ function normalizeReviews(items) {
       return {
         id: item?._uid || index + 1,
         name: content.name || `Guest ${index + 1}`,
-        rating: content.rating || 5,
+        rating: normalizeNumber(content.rating),
         text: content.text || "",
       };
     })
@@ -307,20 +307,20 @@ function normalizeReviews(items) {
 }
 
 const DEFAULT_EXPERIENCE_CONTENT = {
-  location: "Bangkok, Thailand",
-  price: 38,
-  priceDisplay: "$38",
-  rating: 4.8,
-  reviewCount: 124,
-  type: "Small group",
-  duration: "3.5 hours",
-  storyHighlights: ["Small group experience", "Local verified partner", "Curated by Wanderlast"],
-  trustText: "Curated by Galini Beach Hotel\nTested local partners\nFast response booking",
-  urgencyText: "Usually booked 2-3 days in advance",
-  partnerLabel: "Curated by Wanderlast",
-  verificationLabel: "Local partner verified",
+  location: "",
+  price: null,
+  priceDisplay: "",
+  rating: null,
+  reviewCount: null,
+  type: "",
+  duration: "",
+  storyHighlights: [],
+  trustText: "",
+  urgencyText: "",
+  partnerLabel: "",
+  verificationLabel: "",
   priceLabel: "Starting price",
-  priceSuffix: "per person",
+  priceSuffix: "",
   whySectionTitle: "Why this experience",
   aboutSectionTitle: "About this experience",
   factsSectionTitle: "Quick facts",
@@ -336,56 +336,25 @@ const DEFAULT_EXPERIENCE_CONTENT = {
   happyTravelersLabel: "Happy travelers",
   relatedSectionTitle: "Similar experiences",
   bookingUrl: null,
-  facts: [
-    { label: "Duration", value: "3.5 hours" },
-    { label: "Group size", value: "Up to 8 people" },
-    { label: "Level", value: "Easy (walking tour)" },
-    { label: "Language", value: "English" },
-  ],
-  description: [
-    "Experience the vibrant heart of Bangkok's street food culture on this immersive evening walking tour. Led by a licensed local guide, you'll explore the bustling lanes of Chinatown, discovering hidden food stalls and family-owned vendors that have served locals for generations.",
-  ],
+  facts: [],
+  description: [],
   highlights: {
-    included: ["Food tastings (6-8 items)", "Local guide", "Cultural insights", "Walking tour", "Reusable water bottle"],
-    notIncluded: ["Hotel pickup", "Alcoholic drinks", "Travel insurance", "Photography guide"],
+    included: [],
+    notIncluded: [],
   },
-  itinerary: [
-    { time: "18:00", title: "Meet in Chinatown", desc: "Gather at the entrance of Sampeng Lane market. Your guide will brief you on the evening ahead." },
-    { time: "18:30", title: "Street Food Tasting", desc: "Sample pad Thai from a family-run stall, followed by fresh spring rolls and local snacks." },
-    { time: "19:30", title: "Neighborhood Walk", desc: "Stroll through hidden alleyways and learn about the history and culture of Old Bangkok." },
-  ],
-  sustainability: [
-    "Led by locally licensed guides who live and work in Bangkok",
-    "100% of tips support the family-owned food vendors we visit",
-    "Small groups (max 8) to minimize impact on local neighborhoods",
-  ],
+  itinerary: [],
+  sustainability: [],
   guide: {
-    name: "Somchai",
-    role: "Licensed Local Guide",
-    location: "Bangkok, Thailand",
-    bio: "Somchai has been guiding food tours for 8 years and is a true Bangkok native.",
+    name: "",
+    role: "",
+    location: "",
+    bio: "",
     image: "",
-    yearsGuiding: "8+",
-    happyTravelers: "400+",
+    yearsGuiding: "",
+    happyTravelers: "",
   },
-  reviews: [
-    {
-      id: 1,
-      name: "Emma M.",
-      rating: 5,
-      text: "Absolutely incredible! Somchai made us feel like locals, not tourists.",
-    },
-  ],
-  related: [
-    {
-      id: "grand-palace-tour",
-      title: "Grand Palace Tour",
-      price: 42,
-      rating: 4.9,
-      reviewCount: 295,
-      image: "/images/figma/experiences/grand-palace-tour.jpg",
-    },
-  ],
+  reviews: [],
+  related: [],
 };
 
 function mapStoryToExperience(story, slug) {
@@ -409,7 +378,7 @@ function mapStoryToExperience(story, slug) {
     trustText: content.trust_text || content.availability_notes,
     urgencyText: content.urgency_text || content.availability_notes,
     facts: normalizeFacts(content.facts),
-    included: normalizeTagList(content.included_items || content.included || content.highlights),
+    included: normalizeTagList(content.included_items || content.included),
     notIncluded: normalizeTagList(content.not_included_items || content.not_included || content.excluded_items),
     itinerary: normalizeItineraryBlocks(content.itinerary),
     duration: content.duration,
@@ -484,11 +453,7 @@ function mapStoryToExperience(story, slug) {
     bookingUrl: experience.bookingUrl || DEFAULT_EXPERIENCE_CONTENT.bookingUrl,
     facts: experience.facts.length ? experience.facts : DEFAULT_EXPERIENCE_CONTENT.facts,
     highlights: {
-      included: experience.included.length
-        ? experience.included
-        : experience.highlights.length
-        ? experience.highlights
-        : DEFAULT_EXPERIENCE_CONTENT.highlights.included,
+      included: experience.included,
       notIncluded: experience.notIncluded.length
         ? experience.notIncluded
         : DEFAULT_EXPERIENCE_CONTENT.highlights.notIncluded,
@@ -506,7 +471,7 @@ function mapStoryToExperience(story, slug) {
       happyTravelers: experience.happyTravelers || DEFAULT_EXPERIENCE_CONTENT.guide.happyTravelers,
     },
     reviews: experience.reviews,
-    ctaText: experience.ctaText || "Check availability on WhatsApp",
+    ctaText: experience.ctaText || (experience.bookingUrl ? "Check availability" : "Check availability on WhatsApp"),
     related: experience.related.length ? experience.related.slice(0, 3) : DEFAULT_EXPERIENCE_CONTENT.related,
   };
 }
@@ -529,10 +494,10 @@ function ReviewCard({ review }) {
         <div className="w-10 h-10 bg-gradient-to-br from-green-400 to-blue-500 rounded-full flex-shrink-0" />
         <div className="flex-1">
           <h3 className="text-sm font-semibold text-gray-900">{review.name}</h3>
-          <div className="flex items-center gap-1 mt-1">
+          {review.rating != null && <div className="flex items-center gap-1 mt-1">
             <span className="text-amber-400 text-xs">★</span>
             <span className="text-xs text-gray-600">{review.rating}</span>
-          </div>
+          </div>}
         </div>
       </div>
       <p className="text-sm text-gray-700 leading-relaxed">{review.text}</p>
@@ -551,12 +516,12 @@ function RelatedCard({ exp }) {
         <div className="p-3 flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold text-gray-900 line-clamp-2">{exp.title}</h3>
           <div className="flex justify-between items-start gap-2">
-            <div className="flex items-center gap-1">
+            {exp.rating != null && <div className="flex items-center gap-1">
               <span className="text-amber-400 text-xs">★</span>
               <span className="text-xs font-medium text-gray-500">{exp.rating}</span>
-              <span className="text-[11px] text-gray-400">({exp.reviewCount})</span>
-            </div>
-            <span className="text-sm font-medium text-gray-900">from ${exp.price}</span>
+              {exp.reviewCount != null && <span className="text-[11px] text-gray-400">({exp.reviewCount})</span>}
+            </div>}
+            {exp.priceDisplay && <span className="text-sm font-medium text-gray-900">{exp.priceDisplay}</span>}
           </div>
         </div>
       </div>
@@ -567,10 +532,7 @@ function RelatedCard({ exp }) {
 export default function ExperienceStoryblokPreview({ story: initialStory, slug }) {
   const story = useStoryblokState(initialStory, {});
   const experience = mapStoryToExperience(story, slug);
-  const whyExperience = (experience.storyHighlights && experience.storyHighlights.length
-    ? experience.storyHighlights
-    : ["Small group experience", "Local verified partner", "Curated by Wanderlast"]
-  ).slice(0, 3);
+  const whyExperience = experience.storyHighlights.slice(0, 3);
   const message = `Hi, I'm staying at Galini Beach Hotel and I'm interested in ${experience.title}`;
   const whatsappUrl = `https://wa.me/306934126131?text=${encodeURIComponent(message)}`;
   const bookingUrl = experience.bookingUrl || whatsappUrl;
@@ -600,15 +562,15 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
                 <span>{experience.duration}</span>
               </div>
             </div>
-            <div className="bg-white/95 backdrop-blur-sm rounded-lg sm:rounded-xl p-3 sm:p-4 shadow-lg text-center">
+            {experience.priceDisplay && <div className="bg-white/95 backdrop-blur-sm rounded-lg sm:rounded-xl p-3 sm:p-4 shadow-lg text-center">
               <p className="text-xs text-gray-600 mb-2">{experience.priceLabel}</p>
               <p className="text-xl sm:text-2xl font-bold text-gray-900">{experience.priceDisplay}</p>
               <p className="text-xs text-gray-600 mt-1">{experience.priceSuffix}</p>
-            </div>
+            </div>}
           </div>
         </div>
       </section>
-      <section className="py-8 px-4 sm:px-6 lg:px-8 bg-white border-b border-gray-100">
+      {whyExperience.length > 0 && <section className="py-8 px-4 sm:px-6 lg:px-8 bg-white border-b border-gray-100">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl sm:text-3xl font-normal text-gray-900 mb-5">{experience.whySectionTitle}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -619,13 +581,13 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
             ))}
           </div>
         </div>
-      </section>
+      </section>}
       <div className="hidden lg:block sticky top-[72px] z-40 bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
+          {experience.priceDisplay && <div>
             <p className="text-xs text-gray-600">{experience.priceLabel}</p>
-            <p className="text-2xl font-bold text-gray-900">{experience.priceDisplay}/{experience.priceSuffix}</p>
-          </div>
+            <p className="text-2xl font-bold text-gray-900">{experience.priceDisplay}{experience.priceSuffix && `/${experience.priceSuffix}`}</p>
+          </div>}
           <div className="text-right">
             <a href={bookingUrl} target={bookingTarget} rel="noopener noreferrer">
               <button className="px-8 py-3 bg-black text-white font-semibold rounded-lg hover:bg-gray-800 transition">{experience.ctaText}</button>
@@ -642,11 +604,11 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
               {experience.description.slice(0, 1).map((para, idx) => (
                 <p key={idx} className="text-gray-700 leading-loose mb-6 text-base line-clamp-3 max-w-3xl">{para}</p>
               ))}
-              <div className="bg-gray-50 rounded-xl p-5 border border-gray-200 max-w-3xl">
+              {experience.trustText && <div className="bg-gray-50 rounded-xl p-5 border border-gray-200 max-w-3xl">
                 <p className="text-sm font-medium text-gray-900 whitespace-pre-line">{experience.trustText}</p>
-              </div>
+              </div>}
             </div>
-            <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 h-fit">
+            {experience.facts.length > 0 && <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 h-fit">
               <h3 className="text-sm font-medium text-gray-900 mb-4">{experience.factsSectionTitle}</h3>
               <ul className="space-y-3 text-sm text-gray-700">
                 {experience.facts.map((fact) => (
@@ -656,14 +618,14 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
                   </li>
                 ))}
               </ul>
-            </div>
+            </div>}
           </div>
         </div>
       </section>
-      <section className="py-10 md:py-16 px-4 sm:px-6 lg:px-8 bg-green-50 rounded-2xl">
+      {(experience.sustainability.length > 0 || experience.sustainabilityIntro) && <section className="py-10 md:py-16 px-4 sm:px-6 lg:px-8 bg-green-50 rounded-2xl">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-5">{experience.sustainabilitySectionTitle}</h2>
-          <p className="text-gray-700 mb-8 max-w-3xl">{experience.sustainabilityIntro || experience.trustText.split("\n")[0]}</p>
+          <p className="text-gray-700 mb-8 max-w-3xl">{experience.sustainabilityIntro}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {experience.sustainability.map((item, idx) => (
               <div key={idx} className="flex gap-4">
@@ -673,8 +635,8 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
             ))}
           </div>
         </div>
-      </section>
-      <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-white">
+      </section>}
+      {(experience.highlights.included.length > 0 || experience.highlights.notIncluded.length > 0) && <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-12">{experience.includedSectionTitle}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
@@ -696,20 +658,20 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
             </div>
           </div>
         </div>
-      </section>
-      <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-gray-50">
+      </section>}
+      {experience.itinerary.length > 0 && <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-gray-50">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-12">{experience.itinerarySectionTitle}</h2>
           <div className="space-y-6">
             {experience.itinerary.map((stop, idx) => (
               <div key={idx} className="flex flex-col sm:flex-row gap-4 sm:gap-6 pb-8 border-b border-gray-200 last:border-b-0">
-                <div className="sm:flex-shrink-0 sm:w-20"><div className="bg-white border border-gray-300 rounded-lg py-2 px-3 text-center"><p className="text-sm font-semibold text-gray-900">{stop.time}</p></div></div>
+                {stop.time && <div className="sm:flex-shrink-0 sm:w-20"><div className="bg-white border border-gray-300 rounded-lg py-2 px-3 text-center"><p className="text-sm font-semibold text-gray-900">{stop.time}</p></div></div>}
                 <div className="flex-1 sm:pt-2"><h3 className="text-lg font-semibold text-gray-900 mb-2">{stop.title}</h3><p className="text-gray-700 text-sm">{stop.desc}</p></div>
               </div>
             ))}
           </div>
         </div>
-      </section>
+      </section>}
       {experience.reviews.length > 0 && <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-6xl mx-auto space-y-5">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-12">{experience.reviewsSectionTitle}</h2>
@@ -718,7 +680,7 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
           </div>
         </div>
       </section>}
-      <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-gray-50">
+      {(experience.guide.name || experience.guide.bio) && <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-gray-50">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-12">{experience.guideSectionTitle}</h2>
           <div className="bg-white border border-gray-200 rounded-xl p-8 max-w-xl">
@@ -726,28 +688,28 @@ export default function ExperienceStoryblokPreview({ story: initialStory, slug }
               {experience.guide.image ? <img src={safeImg(experience.guide.image)} alt={experience.guide.name} className="w-20 h-20 rounded-full flex-shrink-0 object-cover" /> : <div className="w-20 h-20 bg-gradient-to-br from-orange-400 to-red-500 rounded-full flex-shrink-0" />}
               <div className="flex-1">
                 <h3 className="text-2xl font-semibold text-gray-900">{experience.guide.name}</h3>
-                <p className="text-sm text-gray-600 mt-1">{experience.guide.role} · {experience.guide.location}</p>
+                <p className="text-sm text-gray-600 mt-1">{[experience.guide.role, experience.guide.location].filter(Boolean).join(" · ")}</p>
                 <p className="text-gray-700 mt-4 leading-relaxed text-base">{experience.guide.bio}</p>
-                <div className="flex flex-wrap gap-6 mt-6 pt-6 border-t border-gray-200">
-                  <div><p className="text-2xl font-bold text-gray-900">{experience.guide.yearsGuiding}</p><p className="text-xs text-gray-600">{experience.yearsGuidingLabel}</p></div>
-                  <div><p className="text-2xl font-bold text-gray-900">{experience.guide.happyTravelers}</p><p className="text-xs text-gray-600">{experience.happyTravelersLabel}</p></div>
-                </div>
+                {(experience.guide.yearsGuiding || experience.guide.happyTravelers) && <div className="flex flex-wrap gap-6 mt-6 pt-6 border-t border-gray-200">
+                  {experience.guide.yearsGuiding && <div><p className="text-2xl font-bold text-gray-900">{experience.guide.yearsGuiding}</p><p className="text-xs text-gray-600">{experience.yearsGuidingLabel}</p></div>}
+                  {experience.guide.happyTravelers && <div><p className="text-2xl font-bold text-gray-900">{experience.guide.happyTravelers}</p><p className="text-xs text-gray-600">{experience.happyTravelersLabel}</p></div>}
+                </div>}
               </div>
             </div>
           </div>
         </div>
-      </section>
-      <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-white">
+      </section>}
+      {experience.related.length > 0 && <section className="py-8 sm:py-12 md:py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-6xl mx-auto space-y-6">
           <h2 className="text-3xl sm:text-4xl font-normal text-gray-900 mb-12">{experience.relatedSectionTitle}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {experience.related.map((exp) => <RelatedCard key={exp.id} exp={exp} />)}
           </div>
         </div>
-      </section>
+      </section>}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg p-4 z-40">
         <div className="flex gap-4 items-center">
-          <div><p className="text-xs text-gray-600">{experience.priceLabel}</p><p className="text-xl font-bold text-gray-900">{experience.priceDisplay}</p></div>
+          {experience.priceDisplay && <div><p className="text-xs text-gray-600">{experience.priceLabel}</p><p className="text-xl font-bold text-gray-900">{experience.priceDisplay}</p></div>}
           <div className="flex-1">
             <a href={bookingUrl} target={bookingTarget} rel="noopener noreferrer" className="block"><button className="w-full px-4 py-3 bg-black text-white font-semibold rounded-lg hover:bg-gray-800 transition">{experience.ctaText}</button></a>
             <p className="text-[11px] text-gray-600 mt-2 text-center">{experience.urgencyText}</p>

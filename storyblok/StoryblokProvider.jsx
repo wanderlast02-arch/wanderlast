@@ -1,6 +1,6 @@
 "use client";
 
-import { storyblokInit, apiPlugin } from "@storyblok/react";
+import { storyblokInit } from "@storyblok/react";
 
 // Import all components
 import EcotourismSection from "./sections/EcotourismSection.jsx";
@@ -74,8 +74,6 @@ const componentRegistry = {
 };
 
 storyblokInit({
-  accessToken: process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN,
-  use: [apiPlugin],
   components: componentRegistry,
 });
 

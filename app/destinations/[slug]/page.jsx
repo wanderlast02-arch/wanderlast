@@ -2,8 +2,10 @@
 // Structure: Hero → Cities → Top experiences by city → All things to do → Travel tips → Nearby destinations → Discover most popular
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import Image from "next/image";
+import GreeceCountryPage from "./GreeceCountryPage";
 const { data } = require("../../../lib/data");
 const { getCreteLandingSlugs, getStoryblokExperienceCards, sortExperienceCardsForCrete } = require("../../../lib/storyblok/experienceCards");
 
@@ -78,6 +80,7 @@ const THAILAND_MOCK = {
 
 // Helper: render star rating
 function StarRating({ rating, count }) {
+  if (rating == null) return null;
   return (
     <div className="flex items-center gap-1">
       <span className="text-amber-400 text-xs">★</span>
@@ -88,9 +91,9 @@ function StarRating({ rating, count }) {
 }
 
 // Helper: reusable card component (image-first style matching home page)
-function ExperienceCard({ exp, useDetailLink = false }) {
+function ExperienceCard({ exp, useDetailLink = false, kiosk = false }) {
   const href = useDetailLink
-    ? `/experiences/${exp.slug}`
+    ? `${kiosk ? "/kiosk/galini" : ""}/experiences/${exp.slug}`
     : exp.slug === "bangkok-street-food"
     ? "/experiences/bangkok-street-food-tour"
     : `mailto:wanderlast02@gmail.com?subject=${encodeURIComponent(`Availability inquiry: ${exp.title}`)}`;
@@ -105,20 +108,22 @@ function ExperienceCard({ exp, useDetailLink = false }) {
             className="w-full h-full object-cover group-hover:brightness-110 transition-all"
           />
           {/* TOP badge */}
-          <div className="absolute top-2 left-2 bg-black text-white px-2 py-1 text-xs font-bold rounded">
+          {!useDetailLink && <div className="absolute top-2 left-2 bg-black text-white px-2 py-1 text-xs font-bold rounded">
             TOP
-          </div>
+          </div>}
           {/* Wishlist */}
-          <div className="absolute top-2 right-2 text-lg cursor-pointer hover:scale-110 transition-transform">
+          {!useDetailLink && <div className="absolute top-2 right-2 text-lg cursor-pointer hover:scale-110 transition-transform">
             ♡
-          </div>
+          </div>}
         </div>
         {/* Content below image */}
         <div className="p-3 flex flex-col gap-2">
           <h3 className="text-[13px] font-semibold text-gray-900 line-clamp-2">{exp.title}</h3>
           <div className="flex justify-between items-start gap-2">
             <StarRating rating={exp.rating} count={exp.ratingCount} />
-            <span className="text-sm font-medium text-gray-900 whitespace-nowrap">from ${exp.price}</span>
+            {useDetailLink
+              ? exp.priceDisplay && <span className="text-sm font-medium text-gray-900 whitespace-nowrap">{exp.priceDisplay}</span>
+              : <span className="text-sm font-medium text-gray-900 whitespace-nowrap">from ${exp.price}</span>}
           </div>
           <span className="w-full h-8 flex items-center justify-center bg-black text-white text-sm font-semibold rounded-md mt-1">
             {useDetailLink || exp.slug === "bangkok-street-food" ? "View experience" : "Ask about dates"}
@@ -132,9 +137,12 @@ function ExperienceCard({ exp, useDetailLink = false }) {
 export async function generateMetadata({ params }) {
   if (params.slug === "crete") {
     return {
-      title: "Crete",
-      description: "A focused landing page for real bookable experiences across Crete",
+      title: "Crete experiences | Wanderlast",
+      description: "Explore tours and experiences in Crete with Wanderlast.",
     };
+  }
+  if (params.slug === "crete-kissamos") {
+    return { title: "Crete experiences | Galini Beach Hotel", robots: { index: false, follow: false } };
   }
   const country = data.getCountry(params.slug);
   if (!country) return { title: "Destination Not Found" };
@@ -150,7 +158,14 @@ export async function generateMetadata({ params }) {
 }
 
 export default function DestinationPage({ params }) {
+  if (params.slug === "greece") {
+    return <GreeceCountryPage />;
+  }
   if (params.slug === "crete") {
+    const host = (headers().get("host") || "").split(":")[0].toLowerCase();
+    redirect(host === "experiences.galinibeach.com" ? "/destinations/crete-kissamos" : "/destinations/greece/crete");
+  }
+  if (params.slug === "crete-kissamos") {
     return <CreteLandingPage />;
   }
   const country = data.getCountry(params.slug);
@@ -518,7 +533,7 @@ export default function DestinationPage({ params }) {
 }
 
 async function CreteLandingPage() {
-  const creteUrl = "https://experiences.galinibeach.com/destinations/crete";
+  const creteUrl = "https://experiences.galinibeach.com/destinations/crete-kissamos";
   const creteQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(creteUrl)}`;
   const experiences = await getStoryblokExperienceCards({
     includeSlugs: getCreteLandingSlugs(),
@@ -552,7 +567,7 @@ async function CreteLandingPage() {
           <h2 className="text-3xl md:text-4xl font-medium text-gray-900 mb-6 sm:mb-8">Best experiences for your stay</h2>
           <div className="space-y-6 sm:space-y-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
             {experiences.map((exp) => (
-              <ExperienceCard key={exp.slug} exp={{ ...exp, ratingCount: 0 }} useDetailLink />
+              <ExperienceCard key={exp.slug} exp={exp.slug === "balos-falassarna-jeep-safari" ? { ...exp, rating: null, ratingCount: null } : exp} useDetailLink kiosk />
             ))}
           </div>
         </div>
