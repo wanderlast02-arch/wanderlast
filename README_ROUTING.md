@@ -7,6 +7,8 @@
 > `?_storyblok` query no longer enables draft access. An authenticated,
 > server-side preview workflow is required before draft previews can be used.
 > The old `/thailand` URL redirects to `/destinations/thailand`.
+> `wanderlast-five.vercel.app` sends `X-Robots-Tag: noindex` until its
+> content has been verified. This is not access control.
 
 ## 🎉 Implementation Status: **COMPLETE**
 
