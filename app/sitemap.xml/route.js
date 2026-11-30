@@ -18,11 +18,11 @@ async function getSitemapData() {
 
     // Fetch all countries, destinations, experiences, collections, merchants
     const [countries, destinations, experiences, collections, merchants] = await Promise.all([
-      storyblokApi.get("cdn/stories", { starts_with: "country/" }),
-      storyblokApi.get("cdn/stories", { starts_with: "destination/" }),
-      storyblokApi.get("cdn/stories", { starts_with: "experience/" }),
-      storyblokApi.get("cdn/stories", { starts_with: "collections/" }),
-      storyblokApi.get("cdn/stories", { starts_with: "merchant/" }),
+      storyblokApi.get("cdn/stories", { starts_with: "country/", version: "published" }),
+      storyblokApi.get("cdn/stories", { starts_with: "destination/", version: "published" }),
+      storyblokApi.get("cdn/stories", { starts_with: "experience/", version: "published" }),
+      storyblokApi.get("cdn/stories", { starts_with: "collections/", version: "published" }),
+      storyblokApi.get("cdn/stories", { starts_with: "merchant/", version: "published" }),
     ]);
 
     return {

@@ -4,11 +4,11 @@ import { getStoryblokApi } from "@storyblok/react";
 const FIGMA_COUNTRY_IMAGE = "/images/figma/country-page.png";
 const FIGMA_HOME_IMAGE = "/images/figma/home-page.png";
 
-async function getCountryData(slug, preview = false) {
+async function getCountryData(slug) {
   try {
     const storyblokApi = getStoryblokApi();
     const { data } = await storyblokApi.get(`cdn/stories/country/${slug}`, {
-      version: preview ? "draft" : "published",
+      version: "published",
     });
     return data?.story || null;
   } catch (error) {
@@ -36,9 +36,8 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default async function CountryPage({ params, searchParams }) {
-  const preview = searchParams?._storyblok || false;
-  const story = await getCountryData(params.slug, preview);
+export default async function CountryPage({ params }) {
+  const story = await getCountryData(params.slug);
 
   if (!story) {
     notFound();

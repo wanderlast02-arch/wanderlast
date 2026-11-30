@@ -1,5 +1,12 @@
 # ✅ WANDERLAST HIERARCHICAL ROUTING - COMPLETE & READY
 
+> The sections below are historical implementation notes, not a current
+> production-readiness guarantee. Storyblok public routes use published content. Configure
+> `NEXT_PUBLIC_STORYBLOK_API_TOKEN` with a **Public**, published-only token;
+> never use a Preview token in a `NEXT_PUBLIC_*` variable. The legacy
+> `?_storyblok` query no longer enables draft access. An authenticated,
+> server-side preview workflow is required before draft previews can be used.
+
 ## 🎉 Implementation Status: **COMPLETE**
 
 All code for the Wanderlast hierarchical routing system has been successfully implemented, tested, and is ready for production.

@@ -4,28 +4,17 @@ import PageHome from "../../storyblok/components/pages/PageHome";
 import PageCountry from "../../storyblok/components/pages/PageCountry";
 import PageGreece from "../../storyblok/components/pages/PageGreece";
 import PageThailand from "../../storyblok/components/pages/PageThailand";
+import { getPublishedStory } from "../../lib/storyblok/publishedStory";
 
 export const revalidate = 60;
 
 async function fetchStory(slugSegments) {
   const slugPath = slugSegments.length > 0 ? slugSegments.join("/") : "home";
-  const token = process.env.NEXT_PUBLIC_STORYBLOK_API_TOKEN;
-
   try {
-    const res = await fetch(
-      `https://api.storyblok.com/v1/cdn/stories/${slugPath}?version=draft&cv=${Date.now()}&token=${token}`,
-      { next: { revalidate: 60 } }
-    );
-
-    if (!res.ok) {
-      return null;
-    }
-
-    const { story } = await res.json();
-    return story;
+    return await getPublishedStory(slugPath);
   } catch (err) {
     console.error("Storyblok fetch failed:", err);
-    return null;
+    throw err;
   }
 }
 
