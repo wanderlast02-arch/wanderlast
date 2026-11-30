@@ -6,6 +6,7 @@
 > never use a Preview token in a `NEXT_PUBLIC_*` variable. The legacy
 > `?_storyblok` query no longer enables draft access. An authenticated,
 > server-side preview workflow is required before draft previews can be used.
+> The old `/thailand` URL redirects to `/destinations/thailand`.
 
 ## 🎉 Implementation Status: **COMPLETE**
 

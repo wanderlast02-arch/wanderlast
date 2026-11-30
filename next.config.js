@@ -7,6 +7,11 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/thailand',
+        destination: '/destinations/thailand',
+        permanent: true,
+      },
+      {
         source: '/destination/:slug*',
         destination: '/destinations/:slug*',
         permanent: true,
